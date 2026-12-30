@@ -24,4 +24,57 @@ Compilazione, come la descrivono i file del repository: `./autogen.sh` esegue gl
 
 Verifica di compilazione (29 dicembre 2026, su Windows con MinGW gcc e g++ 15.2). Gli autotools non erano disponibili, quindi i sorgenti sono stati compilati direttamente con `gcc`, senza `configure`. I 19 sorgenti della libreria compilano, sia normalmente sia con `-DALLOC_TESTING` come richiede la build dei test; i 16 programmi di test in C e `test-cpp.cpp` compilano, e tutti e 17 arrivano alla fine con codice di uscita 0. La build con gli autotools (`autogen.sh`, `configure`, `make check`), le opzioni per coverage e valgrind e la documentazione Doxygen non sono state provate.
 
+I 17 programmi di test non stampano nulla quando hanno successo: l'immagine li mostra eseguiti uno dopo l'altro dalla shell (30 dicembre 2026, con gli eseguibili della verifica qui sopra):
+
+<img src="images/test-suite.png" alt="I 17 programmi di test della libreria eseguiti in un ciclo: ognuno termina con PASS" width="520">
+
+Un breve esempio di uso della libreria, scritto per questa pagina (non è un file del repository): conta le occorrenze di alcune parole con una `HashTable` e le stampa in ordine alfabetico con un `ArrayList`.
+
+```c
+#include <stdio.h>
+#include "arraylist.h"
+#include "hash-table.h"
+#include "hash-string.h"
+#include "compare-string.h"
+
+int main(void)
+{
+    static char *words[] = { "pear", "apple", "fig", "apple", "pear", "apple" };
+    static int counts[6];
+    HashTable *table = hash_table_new(string_hash, string_equal);
+    ArrayList *seen = arraylist_new(0);
+    unsigned int i;
+
+    /* count how many times each word occurs */
+    for (i = 0; i < 6; ++i) {
+        int *n = hash_table_lookup(table, words[i]);
+        if (n == HASH_TABLE_NULL) {
+            n = &counts[seen->length];
+            hash_table_insert(table, words[i], n);
+            arraylist_append(seen, words[i]);
+        }
+        ++*n;
+    }
+
+    /* print the distinct words in alphabetical order */
+    arraylist_sort(seen, (ArrayListCompareFunc) string_compare);
+    for (i = 0; i < seen->length; ++i) {
+        int *n = hash_table_lookup(table, seen->data[i]);
+        printf("%-6s %d\n", (char *) seen->data[i], *n);
+    }
+
+    arraylist_free(seen);
+    hash_table_free(table);
+    return 0;
+}
+```
+
+Compilato insieme ai quattro sorgenti della libreria che usa (`gcc -Wall -Isrc example.c src/arraylist.c src/hash-table.c src/hash-string.c src/compare-string.c`), stampa:
+
+```
+apple  3
+fig    1
+pear   2
+```
+
 Il README originale, in inglese, è il file [`README`](README).
